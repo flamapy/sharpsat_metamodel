@@ -146,3 +146,97 @@ def test_without_replacement_deduplicates():
     sample = op.execute(model).get_sample()
     keys = [frozenset(n for n, v in c.elements.items() if v) for c in sample]
     assert len(keys) == len(set(keys))   # no duplicates
+
+
+# ---------------------------------------------------------------------------
+# UNSAT guard: pyunigen segfaults the interpreter on unsatisfiable input, so both
+# operations must short-circuit without ever reaching it.
+# ---------------------------------------------------------------------------
+
+_VOID_UVL = """features
+    Root {abstract}
+        mandatory
+            A
+            B
+constraints
+    A => !B
+"""
+
+
+def test_void_model_counts_zero_without_crashing():
+    model = FmToSharpSAT(_fm_from(_VOID_UVL)).transform()
+    operation = SharpSATConfigurationsNumber()
+    assert operation.execute(model).get_result() == 0
+
+
+def test_void_model_samples_empty_without_crashing():
+    model = FmToSharpSAT(_fm_from(_VOID_UVL)).transform()
+    operation = SharpSATSampling()
+    operation.set_sample_size(5)
+    assert operation.execute(model).get_result() == []
+
+
+def test_unsatisfiable_partial_configuration_samples_empty():
+    model = FmToSharpSAT(_fm()).transform()
+    operation = SharpSATSampling()
+    operation.set_sample_size(3)
+    # A and B are mutually exclusive in _UVL (A => !B).
+    operation.set_partial_configuration(Configuration({'A': True, 'B': True}))
+    assert operation.execute(model).get_result() == []
+
+
+def test_satisfiable_behavior_unchanged_by_the_guard():
+    fm = _fm()
+    model = FmToSharpSAT(fm).transform()
+    operation = SharpSATConfigurationsNumber()
+    assert operation.execute(model).get_result() == _exact_count(fm)
+
+
+_TSEYTIN_UVL = """features
+    Root {abstract}
+        optional
+            A
+            B
+            C
+            D
+            E
+            F
+constraints
+    (A & B & C) | (D & E & F) | (B & E & F)
+"""
+
+# [1..2] over A, B, C (3 + 3 selections) times D optional: 12 configurations.
+_GROUP_UVL = """features
+    Root {abstract}
+        [1..2]
+            A
+            B
+            C
+        optional
+            D
+"""
+
+
+def test_cnf_methods_agree():
+    """Tseytin auxiliary variables must not change the count or let samples leak them."""
+    fm = _fm_from(_TSEYTIN_UVL)
+    assert ClauseSet.from_feature_model(fm, cnf_method='auto').auxiliary_variables
+    exact = _exact_count(fm)
+    for method in ('distributive', 'tseytin', 'auto'):
+        model = FmToSharpSAT(fm, cnf_method=method).transform()
+        assert SharpSATConfigurationsNumber().execute(model).get_result() == exact, method
+        sampler = SharpSATSampling()
+        sampler.set_sample_size(5)
+        for config in sampler.execute(model).get_sample():
+            assert _is_valid(fm, set(config.get_selected_elements())), method
+
+
+def test_group_cardinality():
+    fm = _fm_from(_GROUP_UVL)
+    model = FmToSharpSAT(fm).transform()
+    assert SharpSATConfigurationsNumber().execute(model).get_result() == 12
+    sampler = SharpSATSampling()
+    sampler.set_sample_size(5)
+    for config in sampler.execute(model).get_sample():
+        selected = set(config.get_selected_elements())
+        assert 1 <= len(selected & {'A', 'B', 'C'}) <= 2

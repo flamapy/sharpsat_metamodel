@@ -4,16 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "flamapy-sharpsat"
-version = "2.6.0"
+version = "2.9.0"
 description = "flamapy-sharpsat is a plugin to flamapy providing approximate model counting and almost-uniform sampling"
 readme = "README.md"
 license = "GPL-3.0-or-later"
 authors = [{ name = "Flamapy", email = "flamapy@us.es" }]
 requires-python = ">=3.11"
 dependencies = [
-    "flamapy-fw~=2.6.0",
-    "flamapy-fm~=2.6.0",
+    "flamapy-fw~=2.9.0",
+    "flamapy-fm~=2.9.0",
     "pyunigen~=2.5",
+    "python-sat",
 ]
 
 [project.optional-dependencies]
@@ -24,6 +25,9 @@ dev = [
     "mypy",
     "coverage",
 ]
+
+[project.entry-points."flamapy.plugins"]
+sharpsat = "flamapy.metamodels.sharpsat_metamodel"
 
 [project.urls]
 Homepage = "https://github.com/flamapy/sharpsat_metamodel"
