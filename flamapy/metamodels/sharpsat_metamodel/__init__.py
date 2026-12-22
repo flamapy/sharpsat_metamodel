@@ -2,7 +2,7 @@ from flamapy.core.manifest import OperationCapability, PluginManifest
 from flamapy.core.models.language_level import LanguageLevel, MajorLevel, MinorLevel
 
 # Approximate counting (ApproxMC) and almost-uniform sampling (UniGen): never chosen by the
-# planner unless the caller allows approximate results. Since 2.9 both operations pre-check
+# planner, they run when the caller names the backend. Since 2.9 both operations pre-check
 # satisfiability (pyunigen segfaults on UNSAT input) and short-circuit void models.
 # Costs are estimated milliseconds from the 2026-12-20 calibration: 1,597 models (the SoSyM
 # benchmark corpus plus betty synthetic models, 3-18,616 features) on Linux, 300 s cap per step.
