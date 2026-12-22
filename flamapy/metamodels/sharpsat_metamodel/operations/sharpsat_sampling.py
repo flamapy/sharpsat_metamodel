@@ -50,10 +50,10 @@ class SharpSATSampling(Sampling):
         sharpsat_model = cast(SharpSATModel, model)
         clauses = [list(clause) for clause in sharpsat_model.clauses]
         if self._partial_configuration is not None:
-            for name, value in self._partial_configuration.elements.items():
-                variable = sharpsat_model.variables.get(name)
-                if variable is not None:
-                    clauses.append([variable if value else -variable])
+            selections = self._partial_configuration.selections(sharpsat_model.variables)
+            for name, selected in selections.items():
+                variable = sharpsat_model.variables[name]
+                clauses.append([variable if selected else -variable])
 
         if not satisfiable(clauses):
             self._result = []
