@@ -5,6 +5,7 @@ from itertools import product
 
 import pytest
 
+from flamapy.core.exceptions import FlamaException
 from flamapy.metamodels.fm_metamodel.transformations import UVLReader
 from flamapy.metamodels.fm_metamodel.models import FeatureModel, ClauseSet
 from flamapy.metamodels.sharpsat_metamodel.transformations import FmToSharpSAT
@@ -240,3 +241,30 @@ def test_group_cardinality():
     for config in sampler.execute(model).get_sample():
         selected = set(config.get_selected_elements())
         assert 1 <= len(selected & {'A', 'B', 'C'}) <= 2
+
+
+@pytest.mark.parametrize('full', [False, True])
+def test_count_from_a_partial_configuration(full):
+    fm = _fm()
+    configs = _valid_configs(fm)
+    model = FmToSharpSAT(fm).transform()
+    names = [feature.name for feature in fm.get_features()]
+    for values in product((None, False, True), repeat=len(names)):
+        elements = {name: value for name, value in zip(names, values) if value is not None}
+        partial = Configuration(elements)
+        partial.set_full(full)
+        selected = {name for name, value in elements.items() if value}
+        expected = sum(
+            selected == config if full else
+            all((name in config) == value for name, value in elements.items())
+            for config in configs)
+        operation = SharpSATConfigurationsNumber()
+        operation.set_partial_configuration(partial)
+        assert operation.execute(model).get_result() == expected, elements
+
+
+def test_an_unknown_feature_in_the_partial_configuration():
+    operation = SharpSATConfigurationsNumber()
+    operation.set_partial_configuration(Configuration({'Z': True}))
+    with pytest.raises(FlamaException, match='not in the model: Z'):
+        operation.execute(FmToSharpSAT(_fm()).transform())
