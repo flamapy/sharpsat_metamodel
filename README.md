@@ -54,4 +54,4 @@ Counting and sampling are projected onto the feature variables, so auxiliary var
 
 ## License
 
-GPL-3.0-or-later.
+LGPL-3.0-or-later.
